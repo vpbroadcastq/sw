@@ -9,19 +9,36 @@
 #include <print>
 #include <algorithm>
 #include <csignal>
+#include <termios.h>
 
 
-// raii type to hide the cursor on construction and restore it on destruction
-class cursor_hider_and_restorer {
+// raii type to set terminal state on construction and restore it on destruction
+class terminal_setter {
+    std::optional<termios> termset_ {}; // "terminal settings"
     public:
-    cursor_hider_and_restorer() {
-        std::print("\x1b[?25l");
-        std::fflush(stdout);
+    terminal_setter() {
+        std::print("\x1b[?25l"); // Hide the cursor
+        std::fflush(stdout); // TODO:  Needed?
+
+        termios initial;
+        int get_result = tcgetattr(STDOUT_FILENO,&initial);
+        if (get_result != 0) {
+            return;
+        }
+        termset_ = initial;
+
+        // Prevent ^C from appearing when the user kills the process via ctrl+c
+        initial.c_lflag &= ~ECHOCTL;
+        [[maybe_unused]] int set_result = tcsetattr(STDOUT_FILENO, TCSANOW,  &initial);
     }
 
-    ~cursor_hider_and_restorer() {
+    ~terminal_setter() {
         std::println("\x1b[?25h");
-        std::fflush(stdout);
+
+        if (termset_) {
+            [[maybe_unused]] int r = tcsetattr(STDOUT_FILENO, TCSANOW, &(*termset_));
+        }
+        std::fflush(stdout); // TODO:  Needed?
     }
 };
 
@@ -202,7 +219,7 @@ int main(int argc, char* argv[]) {
     }
 
     if (task == sw::task::run_nameless || task == sw::task::run_named) {
-        cursor_hider_and_restorer chr {};
+        terminal_setter chr {};
         run(elapsed_saved_timer, program_start_stdy, signal_handler.get());
     } 
     
