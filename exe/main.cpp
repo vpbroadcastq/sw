@@ -9,38 +9,7 @@
 #include <print>
 #include <algorithm>
 #include <csignal>
-#include <termios.h>
 
-
-// raii type to set terminal state on construction and restore it on destruction
-class terminal_setter {
-    std::optional<termios> termset_ {}; // "terminal settings"
-    public:
-    terminal_setter() {
-        std::print("\x1b[?25l"); // Hide the cursor
-        std::fflush(stdout); // TODO:  Needed?
-
-        termios initial;
-        int get_result = tcgetattr(STDOUT_FILENO,&initial);
-        if (get_result != 0) {
-            return;
-        }
-        termset_ = initial;
-
-        // Prevent ^C from appearing when the user kills the process via ctrl+c
-        initial.c_lflag &= ~ECHOCTL;
-        [[maybe_unused]] int set_result = tcsetattr(STDOUT_FILENO, TCSANOW,  &initial);
-    }
-
-    ~terminal_setter() {
-        std::println("\x1b[?25h");
-
-        if (termset_) {
-            [[maybe_unused]] int r = tcsetattr(STDOUT_FILENO, TCSANOW, &(*termset_));
-        }
-        std::fflush(stdout); // TODO:  Needed?
-    }
-};
 
 
 class exit_signal_handler {
@@ -219,7 +188,7 @@ int main(int argc, char* argv[]) {
     }
 
     if (task == sw::task::run_nameless || task == sw::task::run_named) {
-        terminal_setter chr {};
+        sw::terminal_setter ts {};
         run(elapsed_saved_timer, program_start_stdy, signal_handler.get());
     } 
     

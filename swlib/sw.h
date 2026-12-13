@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <span>
+#include <memory>
 
 namespace sw {
 
@@ -43,5 +44,16 @@ std::optional<std::filesystem::path> get_config_file_path();
 
 
 std::optional<std::chrono::system_clock::time_point> tstart_if_exists(std::span<const timer_entry>, std::string_view);
+
+
+// RAII type to set terminal state on construction and restore it on destruction
+class terminal_setter {
+    class impl;
+    std::unique_ptr<impl> p_;
+public:
+    terminal_setter();
+    ~terminal_setter();
+};
+
 
 } // namespace sw
