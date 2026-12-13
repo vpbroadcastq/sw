@@ -17,7 +17,7 @@ task determine_task(int argc, char* argv[]) {
 
     if (argc == 2) {
         std::string_view arg1{argv[1]};
-        if (arg1 == "-l" || arg1 == "--list-timers") {
+        if (arg1 == "-l" || arg1 == "--list") {
             return task::list_timers;
         }
         if (arg1 == "-h" || arg1 == "-?" || arg1 == "--help") {
@@ -34,7 +34,7 @@ task determine_task(int argc, char* argv[]) {
 
     if (argc == 3) {
         std::string_view arg1{argv[1]};
-        if (arg1 == "-d" || arg1 == "--delete-timer") {
+        if (arg1 == "-d" || arg1 == "--delete") {
             return task::delete_named;
         }
     }
