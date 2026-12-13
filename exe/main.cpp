@@ -1,12 +1,51 @@
 #include <swlib/sw.h>
 
+#include <atomic>
 #include <format>
 #include <string>
 #include <chrono>
 #include <thread>
 #include <cstdio>
-#include <ranges>
+#include <print>
 #include <algorithm>
+#include <csignal>
+
+
+// raii type to hide the cursor on construction and restore it on destruction
+class cursor_hider_and_restorer {
+    public:
+    cursor_hider_and_restorer() {
+        std::print("\x1b[?25l");
+        std::fflush(stdout);
+    }
+
+    ~cursor_hider_and_restorer() {
+        std::println("\x1b[?25h");
+        std::fflush(stdout);
+    }
+};
+
+
+class exit_signal_handler {
+    public:
+    exit_signal_handler() {
+        std::signal(SIGINT, exit_signal_handler::handle_signal);
+    }
+
+    static void handle_signal(int signal) {
+        if (signal != SIGINT) {
+            return;
+        }
+        exit_flag = true;
+    }
+
+    const std::atomic<bool>& get() const {
+        return exit_flag;
+    }
+
+    static std::atomic<bool> exit_flag;
+};
+std::atomic<bool> global_signal_handler::exit_flag {false};
 
 
 struct decomposed_duration {
@@ -28,10 +67,11 @@ decomposed_duration decompose_duration(std::chrono::duration<Rep,Period> dur) {
 }
 
 void run(std::chrono::system_clock::duration elapsed_saved_timer,
-         std::chrono::steady_clock::time_point program_start_stdy) {
+         std::chrono::steady_clock::time_point program_start_stdy,
+         const std::atomic<bool>& should_exit) {
     std::string dest;
     std::back_insert_iterator out{dest};
-    while (true) {
+    while (!should_exit) {
         const std::chrono::steady_clock::time_point tnow = std::chrono::steady_clock::now();
         const std::chrono::duration elapsed = elapsed_saved_timer + (tnow - program_start_stdy);
 
@@ -85,6 +125,8 @@ int main(int argc, char* argv[]) {
     // loading a named timer.
     std::chrono::system_clock::time_point program_start_sys = std::chrono::system_clock::now();
     std::chrono::steady_clock::time_point program_start_stdy = std::chrono::steady_clock::now();
+
+    exit_signal_handler signal_handler {};
 
     sw::task task = sw::determine_task(argc, argv);
     if (task == sw::task::invalid_commandline) {
@@ -160,7 +202,8 @@ int main(int argc, char* argv[]) {
     }
 
     if (task == sw::task::run_nameless || task == sw::task::run_named) {
-        run(elapsed_saved_timer, program_start_stdy);
+        cursor_hider_and_restorer chr {};
+        run(elapsed_saved_timer, program_start_stdy, signal_handler.get());
     } 
     
     return 0;
