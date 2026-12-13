@@ -45,7 +45,7 @@ class exit_signal_handler {
 
     static std::atomic<bool> exit_flag;
 };
-std::atomic<bool> global_signal_handler::exit_flag {false};
+std::atomic<bool> exit_signal_handler::exit_flag {false};
 
 
 struct decomposed_duration {
